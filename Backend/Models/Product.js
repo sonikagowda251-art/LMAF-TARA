@@ -3,9 +3,23 @@ const mongoose = require("mongoose");
 
 const productSchema = new mongoose.Schema(
   {
+    // Original Google Sheets ID, e.g. sh1, sh2
+    sheetProductId: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
+
     name: {
       type: String,
       required: [true, "Product name is required"],
+      trim: true,
+    },
+
+    brand: {
+      type: String,
+      default: "",
       trim: true,
     },
 
@@ -21,15 +35,21 @@ const productSchema = new mongoose.Schema(
       min: [0, "Price cannot be negative"],
     },
 
+    mrp: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     category: {
       type: String,
       required: [true, "Product category is required"],
-      enum: [
-        "Men",
-        "Women",
-        "Unisex",
-        "Accessories",
-      ],
+      enum: ["Men", "Women", "Unisex", "Accessories"],
+    },
+
+    department: {
+      type: String,
+      default: "",
     },
 
     image: {
@@ -53,11 +73,22 @@ const productSchema = new mongoose.Schema(
       validate: {
         validator: (sizes) =>
           sizes.every((size) =>
-            ["XS", "S", "M", "L", "XL", "XXL", "Free Size"]
-              .includes(size)
+            ["XS", "S", "M", "L", "XL", "XXL", "Free Size"].includes(size)
           ),
         message: "Invalid clothing size",
       },
+    },
+
+    tags: {
+      type: [String],
+      default: [],
+    },
+
+    rating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
     },
 
     collection: {

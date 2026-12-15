@@ -130,14 +130,28 @@ export default function Cart() {
         </div>
 
         <p className="fk-savings">You will save ₹{formatINR(savings)} on this order</p>
-
-        <button
-          type="button"
-          className="fk-btn fk-btn-buy fk-checkout"
-          onClick={() => navigate("/checkout")}
-        >
-          PROCEED TO CHECKOUT
-        </button>
+<button
+  type="button"
+  className="fk-btn fk-btn-buy fk-checkout"
+  onClick={() => navigate("/checkout")}
+  style={{
+    display: "flex",
+    width: "100%",
+    minHeight: "56px",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    whiteSpace: "normal",
+    lineHeight: "1.4",
+    padding: "16px",
+    boxSizing: "border-box",
+    position: "relative",
+    color: "#ffffff",
+    overflow: "hidden",
+  }}
+>
+  PROCEED TO CHECKOUT
+</button>
       </aside>
     </div>
   );

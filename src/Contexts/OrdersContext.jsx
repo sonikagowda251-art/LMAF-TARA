@@ -1,10 +1,19 @@
 
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { useAuth } from "./AuthContext";
 
 const OrdersContext = createContext(null);
 
 const ORDERS_KEY = "fk_orders";
+const API_BASE =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const load = () => {
   try {
@@ -23,72 +32,208 @@ const STATUS_FLOW = [
   "Delivered",
 ];
 
-export function OrdersProvider({ children }) {
-  const [orders, setOrders] = useState(load);
+const getToken = () => localStorage.getItem("fk_token");
 
+const normalizeOrder = (order) => {
+  const address = order.shippingAddress || order.address || {};
+  const orderItems = order.orderItems || order.items || [];
+
+  return {
+    id: order._id || order.id,
+    userId:
+      order.user?._id ||
+      order.user?.id ||
+      order.user ||
+      order.userId ||
+      "guest",
+
+    date: order.createdAt || order.date || new Date().toISOString(),
+
+    items: orderItems.map((item) => {
+      const product = item.product || {};
+
+      return {
+        productId: product._id || item.productId,
+        name: product.name || item.name || "Product",
+        brand: product.brand || item.brand || "",
+        image: product.image || item.image || "",
+        size: item.size || "",
+        qty: item.quantity || item.qty || 1,
+        price: item.price || product.price || 0,
+        mrp: item.mrp || product.mrp || item.price || 0,
+      };
+    }),
+
+    amount: {
+      total:
+        order.totalPrice ??
+        order.amount?.total ??
+        0,
+      totalPrice:
+        order.totalPrice ??
+        order.amount?.totalPrice ??
+        order.amount?.total ??
+        0,
+      totalMrp: order.amount?.totalMrp ?? order.totalPrice ?? 0,
+      discount: order.amount?.discount ?? 0,
+      delivery: order.amount?.delivery ?? 0,
+    },
+
+    address: {
+      name: address.fullName || address.name || "",
+      phone: address.phone || "",
+      pincode: address.postalCode || address.pincode || "",
+      line1: address.address || address.line1 || "",
+      city: address.city || "",
+      state: address.state || "",
+      type: address.type || "Home",
+    },
+
+    payment:
+      order.paymentMethod === "COD"
+        ? "cod"
+        : order.paymentMethod === "ONLINE"
+          ? "online"
+          : order.payment || "cod",
+
+    status:
+      order.status === "Pending"
+        ? "Order Placed"
+        : order.status || "Order Placed",
+
+    statusHistory: order.statusHistory || [],
+  };
+};
+
+export function OrdersProvider({ children }) {
+  const { user } = useAuth();
+
+  const [orders, setOrders] = useState(load);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+
+  // Save local order history.
   useEffect(() => {
     localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
   }, [orders]);
 
-  const placeOrder = ({ items, amount, address, payment, user }) => {
-    const order = {
-      id: `OD${Date.now().toString().slice(-8)}`,
-      date: new Date().toISOString(),
-      userId: user?.id ?? "guest",
-      items: items.map((i) => ({
-        productId: i.product._id,
-        name: i.product.name,
-        brand: i.product.brand,
-        image: i.product.image,
-        size: i.size,
-        qty: i.qty,
-        price: i.product.price,
-        mrp: i.product.mrp || i.product.price,
-      })),
-      amount,
-      address,
-      payment,
-      status: "Order Placed",
-      statusHistory: [{ status: "Order Placed", at: new Date().toISOString() }],
+  // Fetch orders belonging to the logged-in customer.
+  const fetchMyOrders = useCallback(async () => {
+    const token = getToken();
+
+    if (!user || !token) return;
+
+    setOrdersLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE}/orders/my-orders`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load orders");
+      }
+
+      const serverOrders = (data.orders || []).map(normalizeOrder);
+
+      setOrders((previous) => {
+        const guestOrders = previous.filter(
+          (order) => order.userId === "guest"
+        );
+
+        return [...serverOrders, ...guestOrders];
+      });
+    } catch (error) {
+      console.error("My orders error:", error);
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchMyOrders();
+  }, [fetchMyOrders]);
+
+  // Create an order using the MongoDB cart.
+  const placeOrder = async ({ address, payment }) => {
+    const token = getToken();
+
+    if (!user || !token) {
+      throw new Error("Please log in before placing an order.");
+    }
+
+    const payload = {
+      shippingAddress: {
+        fullName: address.name,
+        phone: address.phone,
+        postalCode: address.pincode,
+        address: address.line1,
+        city: address.city,
+        state: address.state,
+      },
+      paymentMethod: payment === "cod" ? "COD" : "ONLINE",
     };
 
-    setOrders((prev) => [order, ...prev]);
-    return order;
+    const response = await fetch(`${API_BASE}/orders`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Order placement failed");
+    }
+
+    const createdOrder = normalizeOrder(data.order || data);
+
+    setOrders((previous) => [
+      createdOrder,
+      ...previous.filter((order) => order.id !== createdOrder.id),
+    ]);
+
+    return createdOrder;
   };
 
-  const advanceStatus = (orderId) =>
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o;
-        const idx = STATUS_FLOW.indexOf(o.status);
-        if (idx >= STATUS_FLOW.length - 1) return o;
-        const next = STATUS_FLOW[idx + 1];
-        return {
-          ...o,
-          status: next,
-          statusHistory: [
-            ...o.statusHistory,
-            { status: next, at: new Date().toISOString() },
-          ],
-        };
-      })
-    );
+  // Refresh customer order history.
+  const refreshOrders = fetchMyOrders;
 
-  const cancelOrder = (orderId) =>
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId && o.status !== "Delivered"
-          ? { ...o, status: "Cancelled" }
-          : o
-      )
-    );
+  // These two functions are retained for compatibility with existing UI.
+  // Actual order status should be updated by the backend/admin.
+  const advanceStatus = () => {
+    console.warn("Update order status through the admin dashboard.");
+  };
+
+  const cancelOrder = () => {
+    console.warn("Order cancellation must be handled by the backend.");
+  };
 
   const myOrders = (userId) =>
-    orders.filter((o) => (o.userId ?? "guest") === (userId ?? "guest"));
+    orders.filter(
+      (order) =>
+        order.userId === userId ||
+        (order.userId === "guest" && !userId)
+    );
 
   return (
     <OrdersContext.Provider
-      value={{ orders, placeOrder, advanceStatus, cancelOrder, myOrders, STATUS_FLOW }}
+      value={{
+        orders,
+        ordersLoading,
+        placeOrder,
+        advanceStatus,
+        cancelOrder,
+        myOrders,
+        refreshOrders,
+        STATUS_FLOW,
+      }}
     >
       {children}
     </OrdersContext.Provider>
@@ -97,6 +242,10 @@ export function OrdersProvider({ children }) {
 
 export function useOrders() {
   const ctx = useContext(OrdersContext);
-  if (!ctx) throw new Error("useOrders must be used inside OrdersProvider");
+
+  if (!ctx) {
+    throw new Error("useOrders must be used inside OrdersProvider");
+  }
+
   return ctx;
 }

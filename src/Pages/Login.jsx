@@ -7,31 +7,66 @@ export default function Login() {
   const navigate = useNavigate();
   const { login, signup, loginAsGuest } = useAuth();
 
-  const [mode, setMode] = useState("login"); // login | signup
-  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+  });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) =>
+    setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = (e) => {
+  // Login and registration
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
 
-    if (mode === "login") {
-      const res = login({ email: form.email, password: form.password });
-      if (!res.ok) return setError(res.message);
-    } else {
-      if (!form.name.trim()) return setError("Please enter your name");
-      if (!/^\d{10}$/.test(form.phone.replace(/\D/g, "")))
-        return setError("Enter a valid 10-digit mobile number");
-      if (form.password.length < 4)
-        return setError("Password must be at least 4 characters");
-      const res = signup(form);
-      if (!res.ok) return setError(res.message);
+    try {
+      let res;
+
+      if (mode === "login") {
+        res = await login({
+          email: form.email,
+          password: form.password,
+        });
+      } else {
+        if (!form.name.trim()) {
+          setError("Please enter your name");
+          return;
+        }
+
+        if (!/^\d{10}$/.test(form.phone)) {
+          setError("Enter a valid 10-digit mobile number");
+          return;
+        }
+
+        if (form.password.length < 6) {
+          setError("Password must be at least 6 characters");
+          return;
+        }
+
+        res = await signup(form);
+      }
+
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+
+      navigate("/");
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    navigate("/");
   };
 
+  // Guest login
   const guest = () => {
     loginAsGuest();
     navigate("/");
@@ -40,18 +75,22 @@ export default function Login() {
   return (
     <div className="fk-auth fk-page">
       <div className="fk-auth-card">
-        {/* Info panel */}
         <aside className="fk-auth-info">
-          <h2>{mode === "login" ? "Login" : "Looks like you're new here!"}</h2>
+          <h2>
+            {mode === "login"
+              ? "Login"
+              : "Looks like you're new here!"}
+          </h2>
+
           <p>
             {mode === "login"
               ? "Get access to your orders, wishlist and recommendations."
               : "Sign up to start your LMAF TARA journey."}
           </p>
+
           <div className="fk-auth-art">🛍️</div>
         </aside>
 
-        {/* Form */}
         <div className="fk-auth-form">
           {error && <p className="fk-alert">{error}</p>}
 
@@ -62,6 +101,7 @@ export default function Login() {
                   placeholder="Full Name"
                   value={form.name}
                   onChange={(e) => set("name", e.target.value)}
+                  required
                 />
               </div>
             )}
@@ -69,7 +109,7 @@ export default function Login() {
             <div className="fk-field">
               <input
                 type="email"
-                placeholder="Email or Mobile No."
+                placeholder="Email Address"
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
                 required
@@ -79,9 +119,16 @@ export default function Login() {
             {mode === "signup" && (
               <div className="fk-field">
                 <input
+                  type="tel"
                   placeholder="10-digit Mobile Number"
                   value={form.phone}
-                  onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  onChange={(e) =>
+                    set(
+                      "phone",
+                      e.target.value.replace(/\D/g, "").slice(0, 10)
+                    )
+                  }
+                  required
                 />
               </div>
             )}
@@ -93,23 +140,40 @@ export default function Login() {
                 value={form.password}
                 onChange={(e) => set("password", e.target.value)}
                 required
+                minLength={mode === "signup" ? 6 : undefined}
               />
             </div>
 
             <p className="fk-muted fk-auth-terms">
-              By continuing, you agree to LMAF TARA's Terms of Use and Privacy Policy.
+              By continuing, you agree to LMAF TARA's Terms of Use
+              and Privacy Policy.
             </p>
 
-            <button type="submit" className="fk-btn fk-btn-buy fk-auth-btn">
-              {mode === "login" ? "Login" : "Create Account"}
+            <button
+              type="submit"
+              className="fk-btn fk-btn-buy fk-auth-btn"
+              disabled={loading}
+            >
+              {loading
+                ? "Please wait..."
+                : mode === "login"
+                  ? "Login"
+                  : "Create Account"}
             </button>
 
-            <button type="button" className="fk-btn fk-btn-ghost fk-auth-otp">
+            <button
+              type="button"
+              className="fk-btn fk-btn-ghost fk-auth-otp"
+            >
               Request OTP (demo)
             </button>
           </form>
 
-          <button type="button" className="fk-link" onClick={guest}>
+          <button
+            type="button"
+            className="fk-link"
+            onClick={guest}
+          >
             Continue as Guest
           </button>
 

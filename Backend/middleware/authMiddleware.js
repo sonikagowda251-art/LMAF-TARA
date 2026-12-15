@@ -40,11 +40,12 @@ const protect = async (req, res, next) => {
     }
 
     // Attach authenticated user to request
-    req.user = {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-    };
+   req.user = {
+  id: user._id.toString(),
+  name: user.name,
+  email: user.email,
+  role: user.role,
+};
 
     next();
   } catch (error) {
@@ -65,5 +66,14 @@ const protect = async (req, res, next) => {
     });
   }
 };
+// Allow access only to admin users
+const adminOnly = (req, res, next) => {
+  if (req.user && req.user.role === "admin") {
+    return next();
+  }
 
-module.exports = { protect };
+  return res.status(403).json({
+    message: "Access denied. Admin only.",
+  });
+};
+module.exports = { protect, adminOnly };

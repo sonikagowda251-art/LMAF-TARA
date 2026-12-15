@@ -1,23 +1,19 @@
 
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 const AuthContext = createContext(null);
 
-// Demo, client-side auth backed by localStorage.
-// The backend exposes /api/auth (register/login/me) — wire this
-// context to those endpoints when you want real JWT sessions.
+const API =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
-const USERS_KEY = "fk_users";
+const TOKEN_KEY = "fk_token";
 const SESSION_KEY = "fk_session";
-
-const loadUsers = () => {
-  try {
-    return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-  } catch {
-    return [];
-  }
-};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -28,65 +24,216 @@ export function AuthProvider({ children }) {
     }
   });
 
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Restore session
   useEffect(() => {
-    if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    else localStorage.removeItem(SESSION_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+
+    fetch(`${API}/auth/profile`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Session expired");
+        setUser(data.user);
+      })
+      .catch(() => {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        setUser(null);
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
+  }, []);
+
+  // Save session
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
   }, [user]);
 
-  const signup = ({ name, email, phone, password }) => {
-    const users = loadUsers();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (users.some((u) => u.email === normalizedEmail)) {
-      return { ok: false, message: "Email already registered" };
-    }
-
-    const newUser = {
-      id: Date.now(),
-      name: name.trim(),
-      email: normalizedEmail,
-      phone: phone.trim(),
-      // NOTE: demo only — never store plain passwords in production
-      password,
-    };
-
-    localStorage.setItem(USERS_KEY, JSON.stringify([...users, newUser]));
-    const safe = { id: newUser.id, name: newUser.name, email: newUser.email, phone: newUser.phone };
-    setUser(safe);
-    return { ok: true, user: safe };
+  const saveSession = (data) => {
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setUser(data.user);
+    return { ok: true, user: data.user };
   };
 
-  const login = ({ email, password }) => {
-    const normalizedEmail = email.trim().toLowerCase();
-    const found = loadUsers().find(
-      (u) => u.email === normalizedEmail && u.password === password
-    );
+  // Register
+  const signup = async ({ name, email, phone, password }) => {
+    try {
+      const res = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, phone, password }),
+      });
 
-    if (!found) {
-      return { ok: false, message: "Invalid email or password" };
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { ok: false, message: data.message || "Registration failed" };
+      }
+
+      return saveSession(data);
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to connect to server" };
     }
-
-    const safe = { id: found.id, name: found.name, email: found.email, phone: found.phone };
-    setUser(safe);
-    return { ok: true, user: safe };
   };
 
+  // Customer login
+  const login = async ({ email, password }) => {
+    try {
+      const res = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { ok: false, message: data.message || "Login failed" };
+      }
+
+      return saveSession(data);
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to connect to server" };
+    }
+  };
+
+  // Admin login
+  const adminLogin = async ({ email, password }) => {
+    try {
+      const res = await fetch(`${API}/auth/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { ok: false, message: data.message || "Admin login failed" };
+      }
+
+      if (data.user?.role !== "admin") {
+        return { ok: false, message: "Admin access denied." };
+      }
+
+      return saveSession(data);
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to connect to server" };
+    }
+  };
+
+  // Update profile
+  const updateProfile = async ({ name, phone }) => {
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      if (!token) {
+        return { ok: false, message: "Please log in again" };
+      }
+
+      const res = await fetch(`${API}/auth/profile`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ name, phone }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { ok: false, message: data.message || "Profile update failed" };
+      }
+
+      setUser(data.user);
+      return { ok: true, user: data.user };
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to update profile" };
+    }
+  };
+
+  // Change password
+  const changePassword = async ({ currentPassword, newPassword }) => {
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      if (!token) {
+        return { ok: false, message: "Please log in again" };
+      }
+
+      const res = await fetch(`${API}/auth/change-password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { ok: false, message: data.message || "Password change failed" };
+      }
+
+      return { ok: true, message: data.message };
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to change password" };
+    }
+  };
+
+  // Guest login
   const loginAsGuest = () => {
-    setUser({
+    localStorage.removeItem(TOKEN_KEY);
+
+    const guest = {
       id: "guest",
       name: "Guest",
       email: "",
       phone: "",
       guest: true,
-    });
+    };
+
+    setUser(guest);
     return { ok: true };
   };
 
-  const logout = () => setUser(null);
+  // Logout
+  const logout = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    setUser(null);
+  };
 
   return (
     <AuthContext.Provider
-      value={{ user, login, signup, loginAsGuest, logout }}
+      value={{
+        user,
+        authLoading,
+        login,
+        adminLogin,
+        signup,
+        updateProfile,
+        changePassword,
+        loginAsGuest,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>
@@ -95,6 +242,10 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+
+  if (!ctx) {
+    throw new Error("useAuth must be used inside AuthProvider");
+  }
+
   return ctx;
 }

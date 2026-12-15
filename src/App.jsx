@@ -10,6 +10,7 @@ import { OrdersProvider } from "./Contexts/OrdersContext";
 
 import Navbar from "./Components/Navbar";
 import Footer from "./Components/Footer";
+import AdminProtectedRoute from "./Components/AdminProtectedRoute";
 
 import Home from "./Pages/Home";
 import Products from "./Pages/Products";
@@ -26,16 +27,23 @@ import About from "./Pages/About";
 import Contact from "./Pages/Contact";
 import TrackReport from "./Pages/TrackReport";
 import Admin from "./Pages/Admin";
+import AdminLogin from "./Pages/AdminLogin";
+import AdminDashboard from "./Pages/AdminDashboard";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
   return null;
 }
 
 export default function App() {
+  const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith("/admin");
+
   return (
     <AuthProvider>
       <WishlistProvider>
@@ -43,9 +51,12 @@ export default function App() {
           <OrdersProvider>
             <div className="fk-app">
               <ScrollToTop />
-              <Navbar />
+
+              {!isAdminRoute && <Navbar />}
+
               <div className="fk-shell">
                 <Routes>
+                  {/* Storefront */}
                   <Route path="/" element={<Home />} />
                   <Route path="/search" element={<Products />} />
                   <Route path="/shop" element={<Products />} />
@@ -61,11 +72,27 @@ export default function App() {
                   <Route path="/about" element={<About />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/track" element={<TrackReport />} />
+
+                  {/* Admin login */}
+                  <Route path="/admin/login" element={<AdminLogin />} />
+
+                  {/* Protected admin dashboard */}
+                  <Route element={<AdminProtectedRoute />}>
+                    <Route
+                      path="/admin/dashboard"
+                      element={<AdminDashboard />}
+                    />
+                  </Route>
+
+                  {/* Existing Google Sheets product management */}
                   <Route path="/admin" element={<Admin />} />
+
+                  {/* Fallback */}
                   <Route path="*" element={<Home />} />
                 </Routes>
               </div>
-              <Footer />
+
+              {!isAdminRoute && <Footer />}
             </div>
           </OrdersProvider>
         </CartProvider>

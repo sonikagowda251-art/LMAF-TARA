@@ -10,15 +10,18 @@ const {
   deleteProduct,
 } = require("../Controllers/productController");
 
-const { protect } = require("../middleware/authMiddleware");
+const {
+  protect,
+  adminOnly,
+} = require("../middleware/authMiddleware");
 
-// Public routes
+// Public product viewing
 router.get("/", getProducts);
 router.get("/:id", getProductById);
 
-// Protect these routes with admin authorization
-router.post("/", protect, createProduct);
-router.put("/:id", protect, updateProduct);
-router.delete("/:id", protect, deleteProduct);
+// Admin-only product management
+router.post("/", protect, adminOnly, createProduct);
+router.put("/:id", protect, adminOnly, updateProduct);
+router.delete("/:id", protect, adminOnly, deleteProduct);
 
 module.exports = router;
