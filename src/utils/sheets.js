@@ -237,7 +237,12 @@ export async function fetchSheetProducts(force = false) {
   if (cache && !force) return cache;
 
   try {
-    const res = await fetch(url);
+    // Always request the latest published CSV instead of reusing a browser cache.
+    const refreshUrl = new URL(url);
+    refreshUrl.searchParams.set("_refresh", String(Date.now()));
+    const res = await fetch(refreshUrl.toString(), {
+      cache: "no-store",
+    });
 
     if (!res.ok) {
       throw new Error(`Sheet responded ${res.status}`);
