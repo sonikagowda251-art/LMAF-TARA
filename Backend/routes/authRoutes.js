@@ -12,8 +12,11 @@ const {
 } = require("../Controllers/authController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requestPasswordReset, resetPasswordWithOTP } = require("../Controllers/passwordResetController");
 
 // Public routes
+router.post("/forgot-password", requestPasswordReset);
+router.post("/reset-password", resetPasswordWithOTP);
 router.post("/register", registerUser);
 router.post("/login", loginUser);
 router.post("/admin/login", adminLogin);
