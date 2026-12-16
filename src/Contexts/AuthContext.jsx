@@ -198,6 +198,36 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Request password reset OTP
+  const requestPasswordReset = async ({ email }) => {
+    try {
+      const res = await fetch(`${API}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      return { ok: res.ok, message: data.message || "Unable to request reset code." };
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to connect to server" };
+    }
+  };
+
+  // Verify OTP and set a new password
+  const resetPasswordWithOTP = async ({ email, otp, newPassword }) => {
+    try {
+      const res = await fetch(`${API}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp, newPassword }),
+      });
+      const data = await res.json();
+      return { ok: res.ok, message: data.message || "Unable to reset password." };
+    } catch (error) {
+      return { ok: false, message: error.message || "Unable to connect to server" };
+    }
+  };
+
   // Guest login
   const loginAsGuest = () => {
     localStorage.removeItem(TOKEN_KEY);
@@ -231,6 +261,8 @@ export function AuthProvider({ children }) {
         signup,
         updateProfile,
         changePassword,
+        requestPasswordReset,
+        resetPasswordWithOTP,
         loginAsGuest,
         logout,
       }}
