@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../Contexts/AuthContext";
 import { useOrders } from "../Contexts/OrdersContext";
 import { formatINR } from "../utils/data";
+import { ESTIMATED_DELIVERY_TEXT } from "../utils/delivery";
 
 export default function Orders() {
   const { user } = useAuth();
@@ -55,6 +56,7 @@ export default function Orders() {
               </div>
               <div className="fk-order-right">
                 <p className="fk-order-total">₹{formatINR(o.amount.total)}</p>
+                {o.status !== "Cancelled" && <p className="fk-muted">🚚 {ESTIMATED_DELIVERY_TEXT}</p>}
                 <span className={cancelled ? "fk-status cancel" : delivered ? "fk-status done" : "fk-status"}>
                   {o.status}
                 </span>
