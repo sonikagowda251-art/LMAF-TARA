@@ -20,6 +20,8 @@ import {
   getSheetUrl,
   setSheetUrl,
   validateSheetUrl,
+  fetchSheetProducts,
+  isSheetsConfigured,
 } from "../utils/sheets";
 
 import {
@@ -150,11 +152,15 @@ export default function Admin() {
   // Refresh the Google Sheets / website catalogue
   async function loadCatalog() {
     try {
-      const list = await fetchProducts(true);
+      const list = isSheetsConfigured()
+        ? await fetchSheetProducts(true) || []
+        : await fetchProducts(true);
 
       setItems(list);
 
-      const catalogSource = getCatalogSource();
+      const catalogSource = isSheetsConfigured()
+        ? "sheets"
+        : getCatalogSource();
 
       setSource(
         catalogSource === "sheets"
@@ -272,7 +278,9 @@ export default function Admin() {
         return;
       }
 
-      const products = await fetchProducts(true);
+      // Sync directly from the sheet. fetchProducts() intentionally filters
+      // out sheet rows that do not yet have matching MongoDB records.
+      const products = await fetchSheetProducts(true) || [];
 
       if (!products.length) {
         setStatus({
