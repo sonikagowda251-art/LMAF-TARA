@@ -12,11 +12,11 @@ export default function ProductCard({ product }) {
   return (
     <article className="fk-pcard">
       <Link to={`/product/${product._id}`} className="fk-pcard-media">
-        <img
-          src={product.image || "https://placehold.co/400x400?text=LMAF+TARA"}
-          alt={product.name}
-          loading="lazy"
-        />
+        {product.image ? (
+          <img src={product.image} alt={product.name} loading="lazy" />
+        ) : (
+          <div className="fk-product-image-empty" aria-label="Product image not available" />
+        )}
         <button
           type="button"
           className={wished ? "fk-wish on" : "fk-wish"}
