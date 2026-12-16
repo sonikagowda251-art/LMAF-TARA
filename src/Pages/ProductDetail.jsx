@@ -73,11 +73,13 @@ export default function ProductDetail() {
 
   const off = discountPct(product);
   const wished = has(product._id);
-  const gallery = [
-    product.image,
-    `${product.image}${product.image.includes("?") ? "&" : "?"}sat=-30`,
-    `${product.image}${product.image.includes("?") ? "&" : "?"}flip=h`,
-  ];
+  const gallery = product.image
+    ? [
+        product.image,
+        `${product.image}${product.image.includes("?") ? "&" : "?"}sat=-30`,
+        `${product.image}${product.image.includes("?") ? "&" : "?"}flip=h`,
+      ]
+    : [];
   const dist = ratingBreakdown(product.rating);
   const similar = products
     .filter((p) => p._id !== product._id && p.department === product.department)
@@ -127,21 +129,27 @@ export default function ProductDetail() {
         {/* Left: gallery + actions */}
         <div className="fk-pdp-left">
           <div className="fk-gallery">
-            <div className="fk-thumbs">
-              {gallery.map((src, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={i === activeImg ? "fk-thumb on" : "fk-thumb"}
-                  onMouseEnter={() => setActiveImg(i)}
-                  onClick={() => setActiveImg(i)}
-                >
-                  <img src={src} alt={`${product.name} view ${i + 1}`} />
-                </button>
-              ))}
-            </div>
+            {gallery.length > 1 && (
+              <div className="fk-thumbs">
+                {gallery.map((src, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={i === activeImg ? "fk-thumb on" : "fk-thumb"}
+                    onMouseEnter={() => setActiveImg(i)}
+                    onClick={() => setActiveImg(i)}
+                  >
+                    <img src={src} alt={`${product.name} view ${i + 1}`} />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="fk-mainimg">
-              <img src={gallery[activeImg]} alt={product.name} />
+              {gallery.length ? (
+                <img src={gallery[activeImg]} alt={product.name} />
+              ) : (
+                <div className="fk-product-image-empty" aria-label="Product image not available" />
+              )}
             </div>
           </div>
 
