@@ -32,7 +32,7 @@ export default function Login() {
           setResetStep("otp");
           return;
         }
-        if (!/^\\d{6}$/.test(otp)) {
+        if (!/^\d{6}$/.test(otp)) {
           setError("Enter the 6-digit OTP sent to your email.");
           return;
         }
@@ -54,7 +54,7 @@ export default function Login() {
         res = await login({ email: form.email, password: form.password });
       } else {
         if (!form.name.trim()) { setError("Please enter your name"); return; }
-        if (!/^\\d{10}$/.test(form.phone)) { setError("Enter a valid 10-digit mobile number"); return; }
+        if (!/^\d{10}$/.test(form.phone)) { setError("Enter a valid 10-digit mobile number"); return; }
         if (form.password.length < 6) { setError("Password must be at least 6 characters"); return; }
         res = await signup(form);
       }
@@ -104,7 +104,7 @@ export default function Login() {
 
             {mode === "signup" && (
               <div className="fk-field">
-                <input type="tel" placeholder="10-digit Mobile Number" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/\\D/g, "").slice(0, 10))} required />
+                <input type="tel" placeholder="10-digit Mobile Number" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} required />
               </div>
             )}
 
@@ -123,7 +123,7 @@ export default function Login() {
             {mode === "forgot" && resetStep === "otp" && (
               <>
                 <div className="fk-field">
-                  <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit OTP" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))} required />
+                  <input inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit OTP" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} required />
                 </div>
                 <div className="fk-field">
                   <input type="password" placeholder="New Password (minimum 8 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required />
