@@ -5,6 +5,7 @@ import { useCart } from "../Contexts/CartContext";
 import { useAuth } from "../Contexts/AuthContext";
 import { useOrders } from "../Contexts/OrdersContext";
 import { formatINR } from "../utils/data";
+import { ESTIMATED_DELIVERY_TEXT } from "../utils/delivery";
 
 const PAYMENTS = [
   {
@@ -414,6 +415,7 @@ export default function Checkout() {
       {/* Price summary */}
       <aside className="fk-pricebox">
         <h3>PRICE DETAILS</h3>
+        <p className="fk-muted">🚚 {ESTIMATED_DELIVERY_TEXT}</p>
 
         <div className="fk-price-row">
           <span>Price ({count} item{count === 1 ? "" : "s"})</span>
