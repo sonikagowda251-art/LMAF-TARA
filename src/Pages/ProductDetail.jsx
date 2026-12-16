@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useProducts } from "../hooks/useProducts";
 import { discountPct, formatINR, deliveryFreeAt } from "../utils/data";
+import { ESTIMATED_DELIVERY_TEXT } from "../utils/delivery";
 import { useCart } from "../Contexts/CartContext";
 import { useWishlist } from "../Contexts/WishlistContext";
 import ProductCard from "../Components/ProductCard";
@@ -87,7 +88,7 @@ export default function ProductDetail() {
       setPinMsg("Please enter a valid 6-digit pincode");
       return;
     }
-    setPinMsg(`✅ Delivery by ${new Date(Date.now() + 3 * 864e5).toDateString().slice(4)} to ${pincode}`);
+    setPinMsg(`✅ ${ESTIMATED_DELIVERY_TEXT} to ${pincode}`);
   };
 
   const requireSize = Array.isArray(product.sizes) && product.sizes.length > 0;
@@ -189,7 +190,7 @@ export default function ProductDetail() {
           </div>
 
           {product.stock > 0 ? (
-            <p className="fk-stock ok">In stock · ships in 24 hrs</p>
+            <p className="fk-stock ok">In stock · {ESTIMATED_DELIVERY_TEXT}</p>
           ) : (
             <p className="fk-stock out">Currently unavailable</p>
           )}
