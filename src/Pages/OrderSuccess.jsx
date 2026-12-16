@@ -2,6 +2,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { formatINR } from "../utils/data";
+import { ESTIMATED_DELIVERY_TEXT } from "../utils/delivery";
 
 export default function OrderSuccess() {
   const { state } = useLocation();
@@ -58,7 +59,7 @@ export default function OrderSuccess() {
 
         <p className="fk-muted">
           Thanks for shopping with LMAF TARA.
-          Your order has been placed successfully.
+          Your order has been placed successfully.<br />{ESTIMATED_DELIVERY_TEXT}.
         </p>
 
         {orderId && (
